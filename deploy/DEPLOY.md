@@ -26,8 +26,10 @@ At your DNS provider, add an **A record**: `@` (and/or `app`) → the VM's publi
 ## 3. Install (~10 min, on the VM)
 
 ```bash
-# From your machine: copy the repo up (or git clone it on the VM)
-scp -r . ubuntu@YOUR_IP:~/beacon && ssh ubuntu@YOUR_IP
+# On the VM: clone the repo (public — no credentials needed)
+ssh ubuntu@YOUR_IP
+sudo apt-get update && sudo apt-get install -y git
+git clone https://github.com/Lokesh97-dev/chatstatus.git ~/beacon
 cd ~/beacon
 bash deploy/setup.sh yourdomain.com
 ```

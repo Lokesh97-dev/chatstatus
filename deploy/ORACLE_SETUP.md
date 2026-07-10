@@ -198,11 +198,12 @@ handshake automatically once the domain resolves.
 
 ## 7. Install and run Beacon
 
-From your machine, copy the repo to the VM (adjust the local path):
+SSH into the VM and clone the repo (it's public, so no credentials are needed):
 
 ```bash
-scp -i $HOME/.ssh/beacon_oci -r . ubuntu@YOUR_PUBLIC_IP:~/beacon
 ssh -i $HOME/.ssh/beacon_oci ubuntu@YOUR_PUBLIC_IP
+sudo apt-get update && sudo apt-get install -y git
+git clone https://github.com/Lokesh97-dev/chatstatus.git ~/beacon
 cd ~/beacon
 bash deploy/setup.sh yourdomain.com
 ```
