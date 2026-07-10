@@ -32,13 +32,6 @@ export default async function BillingPage({
             🎉 Subscription active — your new limits are live.
           </div>
         ) : null}
-        {!stripeOn ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-            Stripe isn't configured, so plan switching below is <strong>simulated</strong> for
-            demo purposes. Set <code className="rounded bg-amber-100 px-1">STRIPE_*</code> vars in
-            .env to charge real customers.
-          </div>
-        ) : null}
 
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-200">
           <div

@@ -25,7 +25,7 @@ export default async function AlertsPage() {
         subtitle={
           emailEnabled()
             ? "Email alerts are enabled — you'll also get these by email."
-            : "In-app alerts only. Configure SMTP_* in .env to also receive emails."
+            : "Monitor downtime and recovery notifications"
         }
         action={
           rows.some((r) => !r.read) ? (

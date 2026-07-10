@@ -51,21 +51,15 @@ export default async function SettingsPage() {
         </Card>
 
         <Card>
-          <CardHeader
-            title="Integrations"
-            subtitle={`Configured via environment variables on the server (${appUrl()})`}
-          />
+          <CardHeader title="Integrations" />
           <CardBody className="space-y-2">
             {integrations.map((i) => (
               <div
                 key={i.name}
                 className="flex items-center justify-between rounded-lg border border-gray-100 px-3 py-2.5"
               >
-                <div>
-                  <p className="text-sm font-medium text-gray-800">{i.name}</p>
-                  <p className="text-[11px] text-gray-400">{i.hint}</p>
-                </div>
-                <Badge color={i.on ? "green" : "gray"}>{i.on ? "configured" : "not set"}</Badge>
+                <p className="text-sm font-medium text-gray-800">{i.name}</p>
+                <Badge color={i.on ? "green" : "gray"}>{i.on ? "enabled" : "disabled"}</Badge>
               </div>
             ))}
           </CardBody>
