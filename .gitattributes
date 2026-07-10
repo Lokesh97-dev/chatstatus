@@ -1,0 +1,7 @@
+# Normalize line endings. The deploy targets Linux — shell scripts and unit
+# files MUST be LF or they break when executed on the VM.
+* text=auto
+
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/beacon.service text eol=lf

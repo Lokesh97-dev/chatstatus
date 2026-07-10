@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+@theme {
+  /* Signal green — Beacon's brand scale (replaces the old indigo `brand`) */
+  --color-brand-50: #ecfdf3;
+  --color-brand-100: #d2f9e3;
+  --color-brand-200: #a9f0cb;
+  --color-brand-300: #6fe3ac;
+  --color-brand-400: #34cd87;
+  --color-brand-500: #12b26c;
+  --color-brand-600: #079257;
+  --color-brand-700: #087448;
+  --color-brand-800: #0b5c3b;
+  --color-brand-900: #0a4b32;
+  --color-brand-950: #042a1c;
+
+  /* Ink — green-tinted near-blacks for dark surfaces */
+  --color-ink-950: #0a100d;
+  --color-ink-900: #0e1613;
+  --color-ink-800: #142019;
+  --color-ink-700: #1c2b23;
+  --color-ink-600: #27392f;
+
+  /* Phosphor — bright signal for use on dark ink */
+  --color-phosphor: #3ae38f;
+
+  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ops-room helpers */
+.bg-grid-dark {
+  background-image:
+    linear-gradient(rgba(58, 227, 143, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(58, 227, 143, 0.05) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+.bg-grid-light {
+  background-image:
+    linear-gradient(rgba(10, 16, 13, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 16, 13, 0.045) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.glow-up {
+  box-shadow: 0 0 10px rgba(18, 178, 108, 0.85);
+}
+.glow-down {
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Landing "incident tape" motion system ---- */
+@keyframes radar-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes draw-line {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes cell-in {
+  to { opacity: 1; transform: none; }
+}
+@keyframes dash-flow {
+  to { background-position: -24px 0; }
+}
+@keyframes dash-flow-v {
+  to { background-position: 0 -24px; }
+}
+@keyframes fade-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.radar-sweep {
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, rgba(58, 227, 143, 0.22), transparent 72deg);
+  animation: radar-spin 7s linear infinite;
+}
+
+/* Scroll-reveal: parent section gets .is-in when it enters the viewport */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s ease var(--d, 0ms),
+    transform 0.7s ease var(--d, 0ms);
+}
+.is-in [data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Self-drawing latency trace */
+.trace-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.is-in .trace-green {
+  animation: draw-line 1.9s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+.is-in .trace-red {
+  animation: draw-line 0.9s linear 1.9s forwards;
+}
+.trace-late {
+  opacity: 0;
+}
+.is-in .trace-late {
+  animation: fade-rise 0.5s ease 2.5s forwards;
+}
+
+/* Uptime wall cells painting themselves in */
+.wall-cell {
+  opacity: 0;
+  transform: scaleY(0.15);
+  transform-origin: bottom;
+}
+.is-in .wall-cell {
+  animation: cell-in 0.5s ease forwards;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Packet-flow connectors in the system map */
+.dash-line {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(58, 227, 143, 0.55) 0 6px,
+    transparent 6px 12px
+  );
+  animation: dash-flow 0.9s linear infinite;
+}
+.dash-line-v {
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(58, 227, 143, 0.55) 0 6px,
+    transparent 6px 12px
+  );
+  animation: dash-flow-v 0.9s linear infinite;
+}
+
+.cursor-blink {
+  animation: cursor-blink 1s steps(1) infinite;
+}
+.animate-fade-rise {
+  animation: fade-rise 0.45s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep,
+  .dash-line,
+  .dash-line-v,
+  .cursor-blink {
+    animation: none;
+  }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .trace-draw {
+    stroke-dashoffset: 0;
+  }
+  .trace-late,
+  .is-in .trace-late,
+  .wall-cell,
+  .is-in .wall-cell {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+
+/* Minimal markdown rendering inside chat bubbles */
+.chat-md a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.chat-md p + p {
+  margin-top: 0.5rem;
+}
+.chat-md ul {
+  list-style: disc;
+  padding-left: 1.1rem;
+  margin: 0.4rem 0;
+}
+.chat-md ol {
+  list-style: decimal;
+  padding-left: 1.1rem;
+  margin: 0.4rem 0;
+}
+.chat-md code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: rgb(0 0 0 / 0.06);
+  padding: 0.1em 0.3em;
+  border-radius: 0.25rem;
+}

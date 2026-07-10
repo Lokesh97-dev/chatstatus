@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.local
+.DS_Store
+npm-debug.log*
+drizzle/meta/
+
+# build cache
+*.tsbuildinfo
+
+# runtime backups (deploy/backup.sh)
+backups/
+
+# local editor/tool config
+.claude/
+.vscode/
