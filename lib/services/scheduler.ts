@@ -4,15 +4,19 @@
 // web process — nothing else knows a scheduler exists.
 import { eq, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { monitors, checks } from "@/lib/db/schema";
+import { monitors, checks, googleConnections } from "@/lib/db/schema";
 import { checkMonitor } from "./monitoring";
+import { syncReviews } from "./reviews";
+import { googleBusinessEnabled } from "@/lib/gateways/google-business";
 import { CHECK_RETENTION_DAYS } from "@/lib/config";
 
 const TICK_MS = 30_000;
+const REVIEW_SYNC_INTERVAL_MS = 15 * 60 * 1000;
 
 const g = globalThis as unknown as {
   __beaconSchedulerStarted?: boolean;
   __beaconLastPrune?: number;
+  __beaconLastReviewSync?: number;
 };
 
 export function startScheduler(): void {
@@ -40,10 +44,28 @@ async function tick(): Promise<void> {
     if (due.length > 0) {
       await Promise.allSettled(due.map((m) => checkMonitor(m)));
     }
+    await tickReviews();
     pruneOldChecks();
   } catch (err) {
     console.error("[monitor] tick failed:", err);
   }
+}
+
+async function tickReviews(): Promise<void> {
+  if (!googleBusinessEnabled()) return;
+  const now = Date.now();
+  if (g.__beaconLastReviewSync && now - g.__beaconLastReviewSync < REVIEW_SYNC_INTERVAL_MS)
+    return;
+  g.__beaconLastReviewSync = now;
+  const conns = db
+    .select()
+    .from(googleConnections)
+    .where(eq(googleConnections.status, "connected"))
+    .all();
+  if (conns.length === 0) return;
+  // allSettled: one workspace's revoked token must not abort the others;
+  // per-connection failures land in lastSyncError inside syncReviews.
+  await Promise.allSettled(conns.map((c) => syncReviews(c)));
 }
 
 function pruneOldChecks(): void {

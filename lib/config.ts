@@ -20,6 +20,7 @@ export interface Plan {
   monitors: number;
   minIntervalSec: number;
   statusPages: number;
+  reviewRepliesPerMonth: number; // AI-drafted Google review replies (0 = feature unavailable)
   badge: boolean; // "Powered by Beacon" on widgets + status pages
   chatModel: string;
   highlights: string[];
@@ -36,6 +37,7 @@ export const PLANS: Record<PlanId, Plan> = {
     monitors: 2,
     minIntervalSec: 300,
     statusPages: 1,
+    reviewRepliesPerMonth: 0,
     badge: true,
     chatModel: "claude-haiku-4-5",
     highlights: [
@@ -56,11 +58,13 @@ export const PLANS: Record<PlanId, Plan> = {
     monitors: 20,
     minIntervalSec: 60,
     statusPages: 3,
+    reviewRepliesPerMonth: 300,
     badge: false,
     chatModel: "claude-haiku-4-5",
     highlights: [
       "3 AI chatbots (500 pages each)",
       "3,000 AI messages / month",
+      "300 AI review replies / month",
       "20 monitors, 1-min checks",
       "3 status pages",
       "Email alerts, no branding",
@@ -76,12 +80,14 @@ export const PLANS: Record<PlanId, Plan> = {
     monitors: 50,
     minIntervalSec: 30,
     statusPages: 100,
+    reviewRepliesPerMonth: 1500,
     badge: false,
     chatModel: "claude-opus-4-8",
     highlights: [
       "10 AI chatbots (2,000 pages each)",
       "10,000 AI messages / month",
       "Claude Opus answers (highest quality)",
+      "1,500 AI review replies / month",
       "50 monitors, 30-sec checks",
       "Unlimited status pages",
     ],

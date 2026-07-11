@@ -9,6 +9,7 @@ import {
   IconStatus,
   IconIncident,
   IconBell,
+  IconStar,
   IconCard,
   IconGear,
 } from "./icons";
@@ -20,16 +21,34 @@ const NAV = [
   { href: "/dashboard/status-pages", label: "Status pages", Icon: IconStatus },
   { href: "/dashboard/incidents", label: "Incidents", Icon: IconIncident },
   { href: "/dashboard/alerts", label: "Alerts", Icon: IconBell },
+  { href: "/dashboard/reviews", label: "Reviews", Icon: IconStar },
   { href: "/dashboard/billing", label: "Billing", Icon: IconCard },
   { href: "/dashboard/settings", label: "Settings", Icon: IconGear },
 ];
 
-export function NavLinks({ unreadAlerts }: { unreadAlerts: number }) {
+export interface NavProps {
+  unreadAlerts: number;
+  pendingReviews?: number;
+  showReviews?: boolean;
+}
+
+function visibleNav(showReviews: boolean | undefined) {
+  return showReviews ? NAV : NAV.filter((n) => n.label !== "Reviews");
+}
+
+function badgeFor(label: string, { unreadAlerts, pendingReviews }: NavProps): number {
+  if (label === "Alerts") return unreadAlerts;
+  if (label === "Reviews") return pendingReviews ?? 0;
+  return 0;
+}
+
+export function NavLinks(props: NavProps) {
   const pathname = usePathname();
   return (
     <nav className="flex-1 space-y-0.5 px-3 py-3">
-      {NAV.map(({ href, label, Icon, exact }) => {
+      {visibleNav(props.showReviews).map(({ href, label, Icon, exact }) => {
         const active = exact ? pathname === href : pathname.startsWith(href);
+        const badge = badgeFor(label, props);
         return (
           <Link
             key={href}
@@ -46,9 +65,15 @@ export function NavLinks({ unreadAlerts }: { unreadAlerts: number }) {
               />
               {label}
             </span>
-            {label === "Alerts" && unreadAlerts > 0 ? (
-              <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-400">
-                {unreadAlerts}
+            {badge > 0 ? (
+              <span
+                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                  label === "Alerts"
+                    ? "bg-red-500/15 text-red-400"
+                    : "bg-amber-500/15 text-amber-400"
+                }`}
+              >
+                {badge}
               </span>
             ) : null}
             {active ? <span className="glow-up h-1 w-1 rounded-full bg-phosphor" /> : null}
@@ -59,11 +84,11 @@ export function NavLinks({ unreadAlerts }: { unreadAlerts: number }) {
   );
 }
 
-export function MobileNavLinks() {
+export function MobileNavLinks({ showReviews }: { showReviews?: boolean }) {
   const pathname = usePathname();
   return (
     <div className="flex items-center gap-1 overflow-x-auto">
-      {NAV.map(({ href, label, exact }) => {
+      {visibleNav(showReviews).map(({ href, label, exact }) => {
         const active = exact ? pathname === href : pathname.startsWith(href);
         return (
           <Link

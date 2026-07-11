@@ -152,6 +152,7 @@ export const usage = sqliteTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     month: text("month").notNull(), // 'YYYY-MM'
     messages: integer("messages").notNull().default(0),
+    replies: integer("replies").notNull().default(0),
   },
   (t) => [uniqueIndex("usage_ws_month_idx").on(t.workspaceId, t.month)],
 );
@@ -239,6 +240,76 @@ export const statusPages = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [index("status_pages_ws_idx").on(t.workspaceId)],
+);
+
+export const googleConnections = sqliteTable(
+  "google_connections",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    googleAccountId: text("google_account_id"), // "accounts/123"
+    locationId: text("location_id"), // "accounts/123/locations/456"
+    locationName: text("location_name"),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    tokenExpiresAt: integer("token_expires_at", { mode: "timestamp_ms" }),
+    scope: text("scope"),
+    autoPost: integer("auto_post", { mode: "boolean" }).notNull().default(false),
+    // 'pending' | 'pending_location' | 'connected' | 'error' | 'revoked'
+    status: text("status").notNull().default("pending"),
+    lastSyncedAt: integer("last_synced_at", { mode: "timestamp_ms" }),
+    lastSyncError: text("last_sync_error"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [uniqueIndex("google_connections_ws_idx").on(t.workspaceId)],
+);
+
+export const reviews = sqliteTable(
+  "reviews",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    googleReviewId: text("google_review_id").notNull(), // Google review resource name
+    reviewerName: text("reviewer_name").notNull(),
+    rating: integer("rating").notNull(), // 1-5
+    comment: text("comment"), // rating-only reviews have none
+    googleCreateTime: integer("google_create_time", { mode: "timestamp_ms" }).notNull(),
+    googleUpdateTime: integer("google_update_time", { mode: "timestamp_ms" }),
+    dismissedAt: integer("dismissed_at", { mode: "timestamp_ms" }), // "no reply needed"
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("reviews_ws_google_idx").on(t.workspaceId, t.googleReviewId),
+    index("reviews_ws_time_idx").on(t.workspaceId, t.createdAt),
+  ],
+);
+
+export const reviewReplies = sqliteTable(
+  "review_replies",
+  {
+    id: text("id").primaryKey(),
+    reviewId: text("review_id")
+      .notNull()
+      .references(() => reviews.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    source: text("source").notNull().default("ai"), // 'ai' | 'human'
+    status: text("status").notNull().default("draft"), // 'draft' | 'posted' | 'error'
+    postError: text("post_error"),
+    postedAt: integer("posted_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("review_replies_review_idx").on(t.reviewId),
+    index("review_replies_ws_idx").on(t.workspaceId),
+  ],
 );
 
 export const alerts = sqliteTable(

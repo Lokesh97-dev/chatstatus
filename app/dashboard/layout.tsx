@@ -4,6 +4,8 @@ import { requireWorkspace } from "@/lib/services/workspace";
 import { db } from "@/lib/db";
 import { alerts } from "@/lib/db/schema";
 import { plan } from "@/lib/config";
+import { googleBusinessEnabled } from "@/lib/gateways/google-business";
+import { pendingReplyCount } from "@/lib/services/reviews";
 import { LogoutButton } from "@/components/logout-button";
 import { NavLinks, MobileNavLinks } from "@/components/nav-links";
 import { BeaconMark, Wordmark } from "@/components/brand";
@@ -22,6 +24,8 @@ export default async function DashboardLayout({
     .from(alerts)
     .where(and(eq(alerts.workspaceId, workspace.id), eq(alerts.read, false)))
     .get()!.n;
+  const showReviews = googleBusinessEnabled();
+  const pendingReviews = showReviews ? pendingReplyCount(workspace.id) : 0;
 
   return (
     <div className="flex min-h-dvh">
@@ -33,7 +37,11 @@ export default async function DashboardLayout({
         </Link>
         <div className="mx-5 mb-1 border-t border-white/[0.07]" />
 
-        <NavLinks unreadAlerts={unread} />
+        <NavLinks
+          unreadAlerts={unread}
+          pendingReviews={pendingReviews}
+          showReviews={showReviews}
+        />
 
         <div className="border-t border-white/[0.07] px-5 py-4">
           <p className="truncate text-xs font-semibold text-white/85">{workspace.name}</p>
@@ -61,7 +69,7 @@ export default async function DashboardLayout({
           <Link href="/dashboard" className="flex shrink-0 items-center gap-2">
             <BeaconMark size={24} />
           </Link>
-          <MobileNavLinks />
+          <MobileNavLinks showReviews={showReviews} />
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 md:px-8">{children}</main>
       </div>

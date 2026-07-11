@@ -81,6 +81,12 @@ export const IconGear = (p: SVGProps<SVGSVGElement>) => (
   </I>
 );
 
+export const IconStar = (p: SVGProps<SVGSVGElement>) => (
+  <I {...p}>
+    <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.8l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z" />
+  </I>
+);
+
 export const IconArrow = (p: SVGProps<SVGSVGElement>) => (
   <I {...p}>
     <path d="M5 12h14M13 6l6 6-6 6" />

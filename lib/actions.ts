@@ -13,14 +13,24 @@ import {
   incidentUpdates,
   alerts,
   workspaces,
+  googleConnections,
+  reviews,
+  reviewReplies,
 } from "./db/schema";
 import { newId } from "./domain/ids";
-import { plan, type PlanId, PLANS } from "./config";
+import { plan, type Plan, type PlanId, PLANS } from "./config";
 import { requireWorkspace } from "./services/workspace";
 import { runCrawl, refreshCrawlSource, addPastedTextSource } from "./services/ingestion";
 import { deleteSourceChunks, deleteBotChunks } from "./services/retrieval";
 import { stripeEnabled } from "./gateways/stripe";
+import { revokeToken } from "./gateways/google-business";
 import { checkMonitor } from "./services/monitoring";
+import {
+  generateDraft,
+  postApprovedReply,
+  syncReviews,
+} from "./services/reviews";
+import { replyQuota } from "./services/metering";
 
 function fail(path: string, message: string): never {
   redirect(`${path}?error=${encodeURIComponent(message)}`);
@@ -351,6 +361,163 @@ export async function resolveIncident(formData: FormData) {
   }
   refresh();
   redirect("/dashboard/incidents");
+}
+
+// ---------------- Google reviews ----------------
+
+function requireReviewsAccess(p: Plan): void {
+  if (p.reviewRepliesPerMonth <= 0)
+    fail("/dashboard/reviews", "Review replies require the Pro or Business plan.");
+}
+
+async function ownedReview(reviewId: string) {
+  const { workspace } = await requireWorkspace();
+  const review = db.select().from(reviews).where(eq(reviews.id, reviewId)).get();
+  if (!review || review.workspaceId !== workspace.id) redirect("/dashboard/reviews");
+  return { workspace, review };
+}
+
+export async function disconnectGoogleAccount() {
+  const { workspace } = await requireWorkspace();
+  const conn = db
+    .select()
+    .from(googleConnections)
+    .where(eq(googleConnections.workspaceId, workspace.id))
+    .get();
+  if (conn) {
+    if (conn.refreshToken) await revokeToken(conn.refreshToken);
+    // Reviews/replies history is kept read-only; only the connection goes.
+    db.delete(googleConnections).where(eq(googleConnections.id, conn.id)).run();
+  }
+  refresh();
+  redirect("/dashboard/reviews");
+}
+
+export async function toggleAutoPost() {
+  const { workspace } = await requireWorkspace();
+  requireReviewsAccess(plan(workspace.plan));
+  const conn = db
+    .select()
+    .from(googleConnections)
+    .where(eq(googleConnections.workspaceId, workspace.id))
+    .get();
+  if (conn) {
+    db.update(googleConnections)
+      .set({ autoPost: !conn.autoPost })
+      .where(eq(googleConnections.id, conn.id))
+      .run();
+  }
+  refresh();
+  redirect("/dashboard/reviews");
+}
+
+export async function confirmGoogleLocation(formData: FormData) {
+  const { workspace } = await requireWorkspace();
+  requireReviewsAccess(plan(workspace.plan));
+  const locationId = String(formData.get("locationId") || "");
+  const locationName = String(formData.get("locationName") || "");
+  if (!locationId) fail("/dashboard/reviews", "Pick a location to connect.");
+  const conn = db
+    .select()
+    .from(googleConnections)
+    .where(eq(googleConnections.workspaceId, workspace.id))
+    .get();
+  if (!conn) fail("/dashboard/reviews", "No Google connection found — connect first.");
+  db.update(googleConnections)
+    .set({ locationId, locationName: locationName || locationId, status: "connected" })
+    .where(eq(googleConnections.id, conn.id))
+    .run();
+  const fresh = db
+    .select()
+    .from(googleConnections)
+    .where(eq(googleConnections.id, conn.id))
+    .get()!;
+  await syncReviews(fresh).catch(() => undefined);
+  refresh();
+  redirect("/dashboard/reviews");
+}
+
+export async function regenerateReplyDraft(formData: FormData) {
+  const reviewId = String(formData.get("reviewId"));
+  const { workspace, review } = await ownedReview(reviewId);
+  requireReviewsAccess(plan(workspace.plan));
+  if (!review.comment)
+    fail(`/dashboard/reviews/${reviewId}`, "This review has no text to reply to with AI.");
+  const quota = replyQuota(workspace);
+  if (!quota.allowed)
+    fail(
+      `/dashboard/reviews/${reviewId}`,
+      `You've used all ${quota.limit} AI replies this month. Upgrade for more, or write a reply manually.`,
+    );
+  const draft = await generateDraft(review, workspace);
+  if (!draft)
+    fail(
+      `/dashboard/reviews/${reviewId}`,
+      "Couldn't generate a draft for this review — write one manually instead.",
+    );
+  refresh();
+  redirect(`/dashboard/reviews/${reviewId}`);
+}
+
+export async function editReplyDraft(formData: FormData) {
+  const reviewId = String(formData.get("reviewId"));
+  const text = String(formData.get("text") || "").trim();
+  const { workspace } = await ownedReview(reviewId);
+  requireReviewsAccess(plan(workspace.plan));
+  if (!text) fail(`/dashboard/reviews/${reviewId}`, "Reply text can't be empty.");
+
+  const now = new Date();
+  const existing = db
+    .select()
+    .from(reviewReplies)
+    .where(eq(reviewReplies.reviewId, reviewId))
+    .get();
+  if (existing) {
+    db.update(reviewReplies)
+      .set({ text, source: "human", status: "draft", postError: null, updatedAt: now })
+      .where(eq(reviewReplies.id, existing.id))
+      .run();
+  } else {
+    // Manual replies work even with AI off or quota exhausted.
+    db.insert(reviewReplies)
+      .values({
+        id: newId("rrep"),
+        reviewId,
+        workspaceId: workspace.id,
+        text,
+        source: "human",
+        status: "draft",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+  }
+  refresh();
+  redirect(`/dashboard/reviews/${reviewId}`);
+}
+
+export async function dismissReview(formData: FormData) {
+  const reviewId = String(formData.get("reviewId"));
+  const { review } = await ownedReview(reviewId);
+  db.update(reviews)
+    .set({ dismissedAt: review.dismissedAt ? null : new Date() })
+    .where(eq(reviews.id, reviewId))
+    .run();
+  refresh();
+  redirect("/dashboard/reviews");
+}
+
+export async function approveAndPostReply(formData: FormData) {
+  const reviewId = String(formData.get("reviewId"));
+  const { workspace } = await ownedReview(reviewId);
+  requireReviewsAccess(plan(workspace.plan));
+  try {
+    await postApprovedReply(reviewId, workspace);
+  } catch (err) {
+    fail(`/dashboard/reviews/${reviewId}`, `Posting to Google failed: ${String(err)}`);
+  }
+  refresh();
+  redirect(`/dashboard/reviews/${reviewId}`);
 }
 
 // ---------------- Alerts / settings / billing ----------------
